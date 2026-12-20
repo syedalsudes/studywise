@@ -30,7 +30,7 @@ PDFs are parsed locally with PyPDF and indexed in a small JSON file using lightw
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Required | Enables general and document-grounded AI answers |
 | `GEMINI_MODEL` | `gemini-flash-latest` | Gemini model used for chat |
-| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Backup model tried after temporary Gemini overload or rate-limit errors |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Backup model tried after temporary Gemini overload, rate-limit, or deadline errors |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | FastAPI URL used by the browser |
 | `MONGODB_URI` | Empty | Optional MongoDB connection for document metadata |
 | `MONGODB_DATABASE` | `study_assistant` | MongoDB database name |

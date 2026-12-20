@@ -17,6 +17,7 @@ export function StudyAssistant() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeId, setActiveId] = useState('');
   const [documents, setDocuments] = useState<StudyDocument[]>([]);
+  const [pendingDocumentIds, setPendingDocumentIds] = useState<string[]>([]);
   const [workspaceId, setWorkspaceId] = useState('');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -130,7 +131,8 @@ export function StudyAssistant() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || 'The PDF could not be processed.');
         setDocuments((current) => current.some((item) => item.id === data.document_id) ? current : [...current, { id: data.document_id, filename: data.filename, pageCount: data.page_count }]);
-        setNotice(`${data.filename} is ready. You can ask about it or any other topic.`);
+        setPendingDocumentIds((current) => current.includes(data.document_id) ? current : [...current, data.document_id]);
+        setNotice(`${data.filename} is ready to attach to your next message.`);
       } catch (error) {
         setNotice(error instanceof Error ? error.message : 'The backend could not process this PDF. Check that the API is running.');
       }
@@ -142,8 +144,11 @@ export function StudyAssistant() {
     if (!question || busy || !activeSession) return;
     const sessionId = activeSession.id;
     const history = activeSession.messages.slice(1);
+    const attachments = documents.filter((document) => pendingDocumentIds.includes(document.id));
+    const sentDocumentIds = new Set(attachments.map((document) => document.id));
+    setPendingDocumentIds((current) => current.filter((id) => !sentDocumentIds.has(id)));
     setInput('');
-    updateMessages(sessionId, (current) => [...current, { role: 'user', content: question }]);
+    updateMessages(sessionId, (current) => [...current, { role: 'user', content: question, ...(attachments.length ? { attachments } : {}) }]);
     setBusy(true);
     try {
       const response = await fetch(`${API_URL}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, session_id: workspaceId, history: history.slice(-16) }) });
@@ -167,6 +172,7 @@ export function StudyAssistant() {
         throw new Error(data.detail || 'Could not remove the document.');
       }
       setDocuments((current) => current.filter((doc) => doc.id !== documentId));
+      setPendingDocumentIds((current) => current.filter((id) => id !== documentId));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Could not remove this PDF.');
     }
@@ -175,7 +181,7 @@ export function StudyAssistant() {
   return <main className="relative flex h-dvh w-full overflow-hidden bg-white text-[#333333]" onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); void upload(event.dataTransfer.files); }}>
     {dragging && <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#0E300E]/10 backdrop-blur-[2px]"><div className="rounded-2xl border-2 border-dashed border-[#AA863D] bg-white px-9 py-7 text-center shadow-xl"><p className="text-[15px] font-semibold text-[#0E300E]">Drop your PDF files here</p><p className="mt-1 text-xs text-[#333333]/65">Your PDFs will be added to this conversation</p></div></div>}
     {sidebarOpen && <ChatSidebar sessions={sessions} documents={documents} activeSessionId={activeId} onNewChat={startNewChat} onSelectSession={setActiveId} onDeleteSession={deleteSession} onToggle={() => setSidebarOpen(false)} />}
-    <section className="flex min-w-0 flex-1 flex-col bg-white">{!sidebarOpen && <div className="flex h-12 shrink-0 items-center border-b border-[#333333]/10 px-4"><button type="button" onClick={() => setSidebarOpen(true)} aria-label="Show sidebar" className="rounded-lg border border-[#333333]/15 px-3 py-1.5 text-xs text-[#0E300E]"><Menu size={16} /></button><span className="ml-3 text-sm font-semibold text-[#0E300E]">Studywise</span></div>}<div ref={scrollRef} className="flex-1 overflow-y-auto px-5"><div className={`mx-auto flex w-full max-w-3xl flex-col ${messages.length <= 1 ? 'min-h-full justify-center py-12' : 'py-8'}`}><ConversationView messages={messages} busy={busy} onPrompt={(prompt) => void send(prompt)} /></div></div><ChatComposer input={input} busy={busy} documents={documents} textareaRef={textareaRef} pickerRef={pickerRef} onInput={setInput} onSend={() => void send()} onUpload={(files) => void upload(files)} onRemove={(id) => void removeDocument(id)} /></section>
+    <section className="flex min-w-0 flex-1 flex-col bg-white">{!sidebarOpen && <div className="flex h-12 shrink-0 items-center border-b border-[#333333]/10 px-4"><button type="button" onClick={() => setSidebarOpen(true)} aria-label="Show sidebar" className="rounded-lg border border-[#333333]/15 px-3 py-1.5 text-xs text-[#0E300E]"><Menu size={16} /></button><span className="ml-3 text-sm font-semibold text-[#0E300E]">Studywise</span></div>}<div ref={scrollRef} className="flex-1 overflow-y-auto px-5"><div className={`mx-auto flex w-full max-w-3xl flex-col ${messages.length <= 1 ? 'min-h-full justify-center py-12' : 'py-8'}`}><ConversationView messages={messages} busy={busy} onPrompt={(prompt) => void send(prompt)} /></div></div><ChatComposer input={input} busy={busy} documents={documents.filter((document) => pendingDocumentIds.includes(document.id))} textareaRef={textareaRef} pickerRef={pickerRef} onInput={setInput} onSend={() => void send()} onUpload={(files) => void upload(files)} onRemove={(id) => void removeDocument(id)} /></section>
     {notice && <div role="status" className="fixed bottom-5 right-5 z-40 flex max-w-[min(92vw,28rem)] items-center gap-3 rounded-xl border border-[#AA863D]/55 bg-white px-4 py-3 text-[13px] font-medium text-[#0E300E] shadow-lg"><span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#AA863D]" /><span>{notice}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice('')} className="text-[#333333]/60 hover:text-[#0E300E]"><X size={15} /></button></div>}
   </main>;
 }

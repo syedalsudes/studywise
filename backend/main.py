@@ -27,9 +27,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app = FastAPI(title="Studywise API", version="1.0.0", description="PDF-grounded study assistant API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=[origin.strip().rstrip("/") for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if origin.strip()],
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -189,7 +189,10 @@ def response_text(content: Any) -> str:
 
 def is_temporary_gemini_error(error: Exception) -> bool:
     message = str(error).lower()
-    return any(marker in message for marker in ("503", "unavailable", "high demand", "429", "resource exhausted", "rate limit"))
+    return any(marker in message for marker in (
+        "503", "unavailable", "high demand", "429", "resource exhausted", "rate limit",
+        "504", "deadline exceeded", "deadline_exceeded", "timed out", "timeout",
+    ))
 
 
 @app.get("/api/health")
