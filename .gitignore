@@ -1,0 +1,17 @@
+node_modules
+
+.env
+.env.*
+!*.example
+backend/.env
+backend/uploads/
+backend/chroma_data/
+backend/study_index.json
+backend/study_index.json.tmp
+__pycache__/
+*.py[cod]
+.next/
+.next-local/
+node_modules/*.tsbuildinfo
+.venv/
+*.tsbuildinfo
