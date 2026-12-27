@@ -1,0 +1,1 @@
+"""Studywise FastAPI backend."""
