@@ -2,7 +2,7 @@
 
 import { Bot, BookOpen, FileText, FlaskConical } from 'lucide-react';
 import { MarkdownContent } from '@/components/markdown-content';
-import type { ChatMessage } from '@/lib/chat';
+import { messageAnchor, type ChatMessage, type StudyDocument } from '@/lib/chat';
 
 const prompts = [
   { label: 'Explain a tricky concept', prompt: 'Explain a difficult concept I am learning in simple terms.', icon: BookOpen },
@@ -11,12 +11,15 @@ const prompts = [
 ];
 
 type ConversationViewProps = {
+  chatId: string;
   messages: ChatMessage[];
   busy: boolean;
+  progress: string;
   onPrompt: (prompt: string) => void;
+  onOpenDocument: (document: StudyDocument) => void;
 };
 
-export function ConversationView({ messages, busy, onPrompt }: ConversationViewProps) {
+export function ConversationView({ chatId, messages, busy, progress, onPrompt, onOpenDocument }: ConversationViewProps) {
   if (messages.length <= 1) {
     return (
       <div className="text-center">
@@ -34,23 +37,23 @@ export function ConversationView({ messages, busy, onPrompt }: ConversationViewP
   return (
     <div className="space-y-6">
       {messages.slice(1).map((message, index) => message.role === 'user' ? (
-        <div key={`${index}-${message.content.slice(0, 20)}`} className="flex justify-end">
+        <div id={messageAnchor(chatId, message.id ?? String(index + 1))} key={`${index}-${message.content.slice(0, 20)}`} className="flex justify-end">
           <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-[#0E300E]/15 bg-[#E6E6FA] px-4 py-3 text-[15px] leading-relaxed text-[#333333]">
-            {message.attachments?.length ? <div className="mb-2 flex flex-wrap gap-1.5">{message.attachments.map((file) => <span key={file.id} className="inline-flex items-center gap-1.5 rounded-lg border border-[#AA863D]/35 bg-white/80 px-2 py-1 text-xs text-[#0E300E]"><FileText size={13} className="text-[#AA863D]" />{file.filename}</span>)}</div> : null}
+            {message.attachments?.length ? <div className="mb-2 flex flex-wrap gap-1.5">{message.attachments.map((file) => <button type="button" key={file.id} onClick={() => onOpenDocument(file)} title="Open PDF" className="inline-flex items-center gap-1.5 rounded-lg border border-[#AA863D]/35 bg-white/80 px-2 py-1 text-xs text-[#0E300E] hover:underline"><FileText size={13} className="text-[#AA863D]" />{file.filename}</button>)}</div> : null}
             <p className="whitespace-pre-wrap">{message.content}</p>
           </div>
         </div>
       ) : (
-        <div key={`${index}-${message.content.slice(0, 20)}`} className="flex items-start gap-3">
+        <div id={messageAnchor(chatId, message.id ?? String(index + 1))} key={`${index}-${message.content.slice(0, 20)}`} className="flex items-start gap-3">
           <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#AA863D]/45 bg-white text-[#0E300E] shadow-sm"><Bot size={19} strokeWidth={2} /></div>
           <div className="min-w-0 flex-1 rounded-2xl border border-[#333333]/10 bg-white px-4 py-3">
             <div className="mb-1 flex items-center gap-2"><span className="text-xs font-semibold text-[#0E300E]">Studywise</span><span className="h-1 w-1 rounded-full bg-[#AA863D]" /><span className="text-[11px] text-[#AA863D]">AI Tutor</span></div>
             <MarkdownContent content={message.content} />
-            {message.sources?.length ? <div className="mt-3 border-t border-[#333333]/10 pt-2 text-[11px] text-[#5b6c5e]">Sources: {message.sources.join(', ')}</div> : null}
+            {message.sourceDocuments?.length ? <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#333333]/10 pt-2 text-[11px] text-[#5b6c5e]">Sources {message.sourceDocuments.map((file) => <button key={file.id} type="button" onClick={() => onOpenDocument(file)} className="inline-flex items-center gap-1 rounded-md border border-[#AA863D]/30 px-2 py-1 hover:underline"><FileText size={12} />{file.filename}</button>)}</div> : message.sources?.length ? <div className="mt-3 border-t border-[#333333]/10 pt-2 text-[11px] text-[#5b6c5e]">Sources {message.sources.join(', ')}</div> : null}
           </div>
         </div>
       ))}
-      {busy && <div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#AA863D]/45 text-[#0E300E]"><Bot size={19} /></div><div role="status" aria-label="Studywise is responding" className="flex gap-1.5 rounded-xl border border-[#333333]/10 px-4 py-3"><span className="h-2 w-2 animate-bounce rounded-full bg-[#0E300E] [animation-delay:-0.3s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[#AA863D] [animation-delay:-0.15s]" /><span className="h-2 w-2 animate-bounce rounded-full bg-[#0E300E]" /></div></div>}
+      {busy && <div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-xl border border-[#AA863D]/45 text-[#0E300E]"><Bot size={19} /></div><div role="status" aria-live="polite" className="rounded-xl border border-[#333333]/10 px-4 py-3"><p className="flex items-center gap-2 text-sm font-semibold text-[#0E300E]"><span className="h-2 w-2 animate-pulse rounded-full bg-[#AA863D]" />Thinking</p><p className="mt-1 text-xs text-[#333333]/65">{progress || 'Starting your request'}</p></div></div>}
     </div>
   );
 }
